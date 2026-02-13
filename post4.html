@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ESP32 WebServer điều khiển 16 Relay bằng 74HC595</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 40px;
+            background: #f4f6f9;
+            line-height: 1.6;
+        }
+
+        h1, h2 {
+            color: #1E90FF;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        pre {
+            background: #1e1e1e;
+            color: #00ff88;
+            padding: 20px;
+            overflow-x: auto;
+            border-radius: 8px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        table, th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+        }
+
+        a {
+            color: #1E90FF;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .back {
+            margin-top: 30px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>ESP32 WebServer điều khiển 16 Relay bằng 74HC595</h1>
+
+<p>
+Trong bài viết này, tôi hướng dẫn cách sử dụng <b>ESP32</b> tạo WebServer nội bộ để điều khiển 
+<b>16 Relay</b> thông qua 2 IC <b>74HC595 Shift Register</b>.
+</p>
+
+<hr>
+
+<h2>1️⃣ Kiến trúc hệ thống</h2>
+
+<pre>
+Điện thoại / Laptop
+        │
+        │ WiFi
+        ▼
+      ESP32  (WebServer)
+        │
+        │ GPIO (DATA, CLOCK, LATCH)
+        ▼
+    74HC595 (x2)
+        │
+        ▼
+      16 Relay
+</pre>
+
+<hr>
+
+<h2>2️⃣ Kết nối phần cứng</h2>
+
+<table>
+<tr><th>ESP32</th><th>74HC595</th></tr>
+<tr><td>GPIO14</td><td>DS (Data)</td></tr>
+<tr><td>GPIO13</td><td>SHCP (Clock)</td></tr>
+<tr><td>GPIO12</td><td>STCP (Latch)</td></tr>
+<tr><td>GND</td><td>GND</td></tr>
+<tr><td>5V/3.3V</td><td>VCC</td></tr>
+</table>
+
+Khi mắc 2 IC 74HC595 nối tiếp, bạn có thể điều khiển 16 output chỉ với 3 chân GPIO.
+
+<hr>
+
+<h2>3️⃣ Cấu hình WiFi và IP tĩnh</h2>
+
+<pre>
+IPAddress local_IP(192, 168, 2, 84);
+IPAddress gateway(192, 168, 2, 1);
+IPAddress subnet(255, 255, 255, 0);
+</pre>
+
+Sau khi nạp code, truy cập trình duyệt:
+
+<pre>
+http://192.168.2.84
+</pre>
+
+<hr>
+
+<h2>4️⃣ Nguyên lý hoạt động</h2>
+
+<ul>
+<li>ESP32 tạo WebServer chạy cổng 80</li>
+<li>Giao diện HTML được nhúng trực tiếp trong code</li>
+<li>JavaScript gửi HTTP GET request đến ESP32</li>
+<li>ESP32 xử lý request và cập nhật trạng thái relay</li>
+<li>Dữ liệu 16-bit được shift ra 74HC595</li>
+</ul>
+
+<hr>
+
+<h2>5️⃣ Điều khiển Relay bằng Bit Mask</h2>
+
+Biến lưu trạng thái:
+
+<pre>
+uint16_t relayState = 0;
+</pre>
+
+Bật relay số i:
+
+<pre>
+relayState |= (1 << i);
+</pre>
+
+Tắt relay số i:
+
+<pre>
+relayState &= ~(1 << i);
+</pre>
+
+<hr>
+
+<h2>6️⃣ Hàm ghi dữ liệu ra 74HC595</h2>
+
+<pre>
+void shiftOutData(uint16_t data) {
+    digitalWrite(latchPin, LOW);
+    for (int i = 15; i >= 0; i--) {
+        digitalWrite(clockPin, LOW);
+        digitalWrite(dataPin, (data & (1 << i)) ? HIGH : LOW);
+        digitalWrite(clockPin, HIGH);
+    }
+    digitalWrite(latchPin, HIGH);
+}
+</pre>
+
+<hr>
+
+<h2>7️⃣ API điều khiển</h2>
+
+<table>
+<tr><th>URL</th><th>Chức năng</th></tr>
+<tr><td>/all/on</td><td>Bật toàn bộ relay</td></tr>
+<tr><td>/all/off</td><td>Tắt toàn bộ relay</td></tr>
+<tr><td>/relay/1/on</td><td>Bật relay 1</td></tr>
+<tr><td>/relay/1/off</td><td>Tắt relay 1</td></tr>
+</table>
+
+Ví dụ:
+
+<pre>
+http://192.168.2.84/relay/5/on
+</pre>
+
+<hr>
+
+<h2>8️⃣ Giao diện Web Responsive</h2>
+
+- Hiển thị 16 nhóm điều khiển
+- Có nút ON/OFF riêng
+- Có nút bật/tắt toàn bộ
+- Responsive cho điện thoại
+
+<hr>
+
+<h2>9️⃣ Ứng dụng thực tế</h2>
+
+✅ Điều khiển đèn nhà xưởng  
+✅ Điều khiển quạt  
+✅ Tủ điện thông minh  
+✅ Hệ thống Smart Factory  
+✅ IoT nội bộ  
+
+<hr>
+
+<h2>🔟 Mở rộng nâng cấp</h2>
+
+- Thêm đăng nhập bảo mật
+- Thêm MQTT
+- Lưu trạng thái vào EEPROM
+- Điều khiển từ Internet (Port Forward / Cloud)
+- Giao tiếp PLC
+
+<hr>
+
+<a href="index.html" class="back">⬅ Quay về Trang Chủ</a>
+
+</div>
+
+</body>
+</html>

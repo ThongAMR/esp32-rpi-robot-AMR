@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Hướng dẫn biên dịch và chạy ROS Noetic với Slamware SDK</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 40px;
+            background: #f4f6f9;
+            line-height: 1.6;
+        }
+
+        h1, h2 {
+            color: #2a5298;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        pre {
+            background: #1e1e1e;
+            color: #00ff88;
+            padding: 20px;
+            overflow-x: auto;
+            border-radius: 8px;
+        }
+
+        a {
+            color: #2a5298;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .back {
+            margin-top: 30px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>Hướng dẫn biên dịch và chạy ROS Noetic với Slamware SDK</h1>
+
+<p>
+Bài viết này hướng dẫn các bước cấu hình, biên dịch và chạy ROS Noetic
+kết nối với Slamware SDK cho hệ thống AMR.
+</p>
+
+<hr>
+
+<h2>1️⃣ Yêu cầu hệ thống</h2>
+
+<ul>
+<li>Ubuntu 20.04</li>
+<li>ROS Noetic</li>
+<li>Slamware ROS SDK</li>
+<li>Kết nối mạng với robot (ví dụ: 192.168.11.1)</li>
+</ul>
+
+<hr>
+
+<h2>2️⃣ Thiết lập môi trường ROS</h2>
+
+Thiết lập biến môi trường ROS:
+
+<pre>
+source /opt/ros/noetic/setup.bash
+</pre>
+
+Tạo workspace:
+
+<pre>
+mkdir -p catkin_ws/src
+cd catkin_ws/src
+</pre>
+
+Sao chép:
+
+- Thư mục <b>src</b> từ Slamware ROS SDK  
+- Thư mục <b>slamware_ros_sample</b>  
+
+vào thư mục:
+
+<pre>
+catkin_ws/src
+</pre>
+
+<hr>
+
+<h2>3️⃣ Khởi tạo Workspace</h2>
+
+<pre>
+catkin_init_workspace
+</pre>
+
+<hr>
+
+<h2>4️⃣ Biên dịch</h2>
+
+Quay lại thư mục gốc workspace:
+
+<pre>
+cd ..
+catkin_make
+</pre>
+
+Sau khi biên dịch thành công, thiết lập môi trường làm việc:
+
+<pre>
+source devel/setup.bash
+</pre>
+
+💡 Có thể thêm vào ~/.bashrc để tự động load:
+
+<pre>
+echo "source ~/catkin_ws/devel/setup.bash" >> ~/.bashrc
+</pre>
+
+<hr>
+
+<h2>5️⃣ Chạy Slamware SDK Server Node</h2>
+
+Khởi động node server và cấu hình IP robot:
+
+<pre>
+roslaunch slamware_ros_sdk slamware_ros_sdk_server_node.launch ip_address:=192.168.11.1
+</pre>
+
+📌 Thay đổi IP theo robot của bạn.
+
+<hr>
+
+<h2>6️⃣ Mở giao diện xem dữ liệu</h2>
+
+Mở terminal mới:
+
+<pre>
+source ~/catkin_ws/devel/setup.bash
+roslaunch slamware_ros_sdk view_slamware_ros_sdk_server_node.launch
+</pre>
+
+<hr>
+
+<h2>7️⃣ Chạy các node mở rộng</h2>
+
+Mở terminal mới và chạy:
+
+<pre>
+roslaunch slamware_ros_make display_virtual_tracks.launch
+roslaunch slamware_ros_make odom_listener.launch
+roslaunch slamware_ros_make rpi_client.launch
+roslaunch slamware_ros_make dry_run.launch
+</pre>
+
+Các node này dùng để:
+
+<ul>
+<li>Hiển thị quỹ đạo ảo</li>
+<li>Nghe dữ liệu odometry</li>
+<li>Kết nối Raspberry Pi</li>
+<li>Mô phỏng chạy thử</li>
+</ul>
+
+<hr>
+
+<h2>8️⃣ Kiểm tra hoạt động</h2>
+
+Bạn có thể kiểm tra topic:
+
+<pre>
+rostopic list
+</pre>
+
+Kiểm tra dữ liệu odometry:
+
+<pre>
+rostopic echo /odom
+</pre>
+
+<hr>
+
+<h2>9️⃣ Kiến trúc hệ thống</h2>
+
+<pre>
+Robot Slamware
+        │
+        │ Ethernet
+        ▼
+ROS Noetic (Ubuntu)
+        │
+        ├── slamware_ros_sdk_server_node
+        ├── view_node
+        ├── odom_listener
+        └── rpi_client
+</pre>
+
+<hr>
+
+<h2>🔟 Ứng dụng thực tế</h2>
+
+✅ AMR Navigation  
+✅ Warehouse Robot  
+✅ SLAM Mapping  
+✅ Multi-robot system  
+✅ ROS + PLC Integration  
+
+<hr>
+
+<a href="index.html" class="back">⬅ Quay về Trang Chủ</a>
+
+</div>
+
+</body>
+</html>

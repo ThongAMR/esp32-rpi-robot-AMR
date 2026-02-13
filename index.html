@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Website của tôi</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            text-align: center;
+        }
+
+        .container {
+            padding: 80px 20px;
+        }
+
+        h1 {
+            font-size: 48px;
+        }
+
+        p {
+            font-size: 20px;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 12px 30px;
+            font-size: 18px;
+            background-color: white;
+            color: #2a5298;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #ddd;
+        }
+
+        .blog-section {
+            margin-top: 80px;
+        }
+
+        .post {
+            background-color: rgba(255,255,255,0.1);
+            margin: 20px auto;
+            padding: 20px;
+            width: 80%;
+            border-radius: 15px;
+        }
+
+        .post a {
+            color: #fff;
+            font-size: 22px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .post a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Xin chào, tôi là Lương Văn Thông</h1>
+    <p>Kỹ sư tự động hóa | ESP32 | Raspberry Pi | ROS AMR</p>
+    <button onclick="alert('Email: autoglonics@gmail.com')">Liên hệ</button>
+
+    <div class="blog-section">
+        <h2>Bài viết Blog</h2>
+
+        <div class="post">
+            <a href="post1.html">Hướng dẫn kết nối PLC Mitsubishi</a>
+            <p>Chi tiết cách đọc thanh ghi qua Ethernet bằng MC Protocol.</p>
+        </div>
+
+        <div class="post">
+            <a href="post2.html">Hướng dẫn ghi dữ liệu PLC bằng ESP32 + MC Protocol</a>
+            <p>Xây dựng hệ thống đọc dữ liệu sensor Duct ZH03B ghi vào PLC.</p>
+        </div>
+
+        <div class="post">
+        <a href="post3.html">Giao tiếp ESP32 qua UART với Raspberry Pi</a>
+        <p>Hướng dẫn truyền dữ liệu X, Y, B, W qua UART dạng chuỗi hex.</p>
+        </div>
+
+        <div class="post">
+        <a href="post4.html">Xây dựng WebServer điều khiển Relay bằng ESP32</a>
+        <p>Tạo giao diện web điều khiển 16 relay qua WiFi.</p>
+        </div>
+
+        <div class="post">
+        <a href="post5.html">Sử dụng thư viện robot AMR athenna pro của slamtec</a>
+        <p>Tạo thư viện và chạy robot athenna pro qua ubuntu sever</p>
+        </div>
+
+        <div class="post">
+        <a href="post6.html">Cách cài đặt mạng cho hệ thống ubuntu trên RPI</a>
+        <p>Cấu hình mạng chung và IP tĩnh cho hệ thống</p>
+        </div>
+
+
+        </div>
+    </div>
+</body>
+</html>

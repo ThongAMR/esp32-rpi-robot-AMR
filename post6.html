@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Hướng dẫn cấu hình mạng Raspberry Pi Ubuntu bằng Netplan</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 40px;
+            background: #f4f6f9;
+            line-height: 1.6;
+        }
+
+        h1, h2 {
+            color: #2a5298;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        pre {
+            background: #1e1e1e;
+            color: #00ff88;
+            padding: 20px;
+            overflow-x: auto;
+            border-radius: 8px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        table, th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+        }
+
+        a {
+            color: #2a5298;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .back {
+            margin-top: 30px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>Hướng dẫn cấu hình mạng Raspberry Pi Ubuntu bằng Netplan</h1>
+
+<p>
+Bài viết này hướng dẫn cấu hình mạng LAN và WiFi trên Raspberry Pi chạy Ubuntu
+sử dụng Netplan.
+</p>
+
+<hr>
+
+<h2>1️⃣ Kiểm tra phiên bản Ubuntu</h2>
+
+Ubuntu Server 20.04 / 22.04 trên Raspberry Pi sử dụng <b>Netplan</b> để quản lý mạng.
+
+Kiểm tra file cấu hình:
+
+<pre>
+ls /etc/netplan/
+</pre>
+
+<hr>
+
+<h2>2️⃣ Cấu hình DHCP cho LAN và WiFi</h2>
+
+Mở file cấu hình mới:
+
+<pre>
+sudo nano /etc/netplan/10-my-config.yaml
+</pre>
+
+Dán nội dung sau:
+
+<pre>
+network:
+  version: 2
+  renderer: NetworkManager
+  ethernets:
+    eth0:
+      dhcp4: true
+      optional: true
+  wifis:
+    wlan0:
+      dhcp4: true
+      access-points:
+        "YOUR WIFI":
+          password: "123456789"
+</pre>
+
+💡 Sau đó vô hiệu hóa file mặc định:
+
+<pre>
+sudo mv /etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml.bak
+</pre>
+
+Phân quyền bảo mật:
+
+<pre>
+sudo chmod 600 /etc/netplan/10-my-config.yaml
+</pre>
+
+Áp dụng cấu hình:
+
+<pre>
+sudo netplan apply
+</pre>
+
+Kiểm tra IP:
+
+<pre>
+ip a
+</pre>
+
+<hr>
+
+<h2>3️⃣ Cấu hình WiFi IP tĩnh</h2>
+
+Nếu cần IP cố định cho WiFi (ví dụ chạy ROS, PLC, Modbus):
+
+Mở lại file:
+
+<pre>
+sudo nano /etc/netplan/10-my-config.yaml
+</pre>
+
+Cấu hình:
+
+<pre>
+network:
+  version: 2
+  renderer: NetworkManager
+  ethernets:
+    eth0:
+      dhcp4: true
+      optional: true
+  wifis:
+    wlan0:
+      dhcp4: no
+      addresses:
+        - 192.168.1.100/24
+      gateway4: 192.168.1.1
+      nameservers:
+        addresses:
+          - 8.8.8.8
+          - 8.8.4.4
+      access-points:
+        "YOUR WIFI":
+          password: "123456789"
+</pre>
+
+Áp dụng:
+
+<pre>
+sudo netplan apply
+</pre>
+
+<hr>
+
+<h2>4️⃣ Giải thích các tham số</h2>
+
+<table>
+<tr><th>Tham số</th><th>Ý nghĩa</th></tr>
+<tr><td>dhcp4: true</td><td>Lấy IP tự động</td></tr>
+<tr><td>dhcp4: no</td><td>Dùng IP tĩnh</td></tr>
+<tr><td>addresses</td><td>Địa chỉ IP và subnet</td></tr>
+<tr><td>gateway4</td><td>Địa chỉ Router</td></tr>
+<tr><td>nameservers</td><td>DNS server</td></tr>
+</table>
+
+<hr>
+
+<h2>5️⃣ Sơ đồ mạng mẫu</h2>
+
+<pre>
+Router (192.168.1.1)
+        │
+        ├── Raspberry Pi (192.168.1.100)
+        ├── PLC
+        ├── ESP32
+        └── Laptop
+</pre>
+
+<hr>
+
+<h2>6️⃣ Ứng dụng thực tế</h2>
+
+✅ Raspberry Pi chạy ROS  
+✅ Modbus TCP Server  
+✅ Gateway PLC  
+✅ WebServer nội bộ  
+✅ AMR điều khiển qua WiFi  
+
+<hr>
+
+<h2>7️⃣ Lưu ý quan trọng</h2>
+
+- Sai cú pháp YAML sẽ gây mất mạng
+- Kiểm tra khoảng trắng (2 space)
+- Không dùng tab
+- Nếu lỗi có thể dùng:
+
+<pre>
+sudo netplan try
+</pre>
+
+để test trước khi apply
+
+<hr>
+
+<a href="index.html" class="back">⬅ Quay về Trang Chủ</a>
+
+</div>
+
+</body>
+</html>

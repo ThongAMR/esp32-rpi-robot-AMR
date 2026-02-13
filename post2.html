@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ESP32 ghi dữ liệu PLC Mitsubishi qua MC Protocol</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 40px;
+            background-color: #f4f4f4;
+        }
+
+        .content {
+            max-width: 1000px;
+            margin: auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+        }
+
+        h1 { color: #1e3c72; }
+        h2 { color: #2a5298; margin-top: 30px; }
+
+        pre {
+            background: #111;
+            color: #00ff88;
+            padding: 20px;
+            overflow-x: auto;
+            border-radius: 8px;
+        }
+
+        a {
+            display: inline-block;
+            margin-top: 30px;
+            text-decoration: none;
+            color: #2a5298;
+        }
+
+        a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="content">
+
+<h1>ESP32 ghi dữ liệu vào PLC Mitsubishi qua MC Protocol</h1>
+
+<p>
+Trong bài viết này, tôi sẽ hướng dẫn cách:
+</p>
+
+<ul>
+<li>ESP32 đọc dữ liệu cảm biến bụi ZH03B qua UART</li>
+<li>Kết nối PLC Mitsubishi qua Ethernet</li>
+<li>Ghi dữ liệu vào D110 – D112 bằng MC Protocol Binary</li>
+</ul>
+
+<hr>
+
+<h2>1️⃣ Sơ đồ hệ thống</h2>
+
+<ul>
+<li>ZH03B → UART → ESP32</li>
+<li>ESP32 → Ethernet → PLC Mitsubishi</li>
+<li>Ghi dữ liệu PM1.0, PM2.5, PM10 vào D110-D112</li>
+</ul>
+
+<hr>
+
+<h2>2️⃣ Cấu hình mạng</h2>
+
+<pre>
+IPAddress localIP(192, 168, 0, 51);
+IPAddress plcIP(192, 168, 0, 53);
+uint16_t plcPort = 5055;
+</pre>
+
+<p>
+PLC phải cấu hình Ethernet module đúng IP và port.
+</p>
+
+<hr>
+
+<h2>3️⃣ Gửi lệnh MC Protocol để ghi D110-D112</h2>
+
+<p>
+Command 1401 (Write) được sử dụng để ghi Word.
+</p>
+
+<pre>
+void writeToPLC(uint16_t d110, uint16_t d111, uint16_t d112) 
+{
+    uint8_t packet[] = 
+    {
+        0x50, 0x00, 0x00, 0xFF,
+        0xFF, 0x03, 0x00,
+        0x12, 0x00,
+        0x10, 0x00,
+        0x01, 0x14,
+        0x00, 0x00,
+        0x6E, 0x00, 0x00, 0xA8,
+        0x03, 0x00,
+        (uint8_t)(d110 & 0xFF), (uint8_t)(d110 >> 8),
+        (uint8_t)(d111 & 0xFF), (uint8_t)(d111 >> 8),
+        (uint8_t)(d112 & 0xFF), (uint8_t)(d112 >> 8)
+    };
+
+    client.write(packet, sizeof(packet));
+}
+</pre>
+
+<p>
+0x6E = D110 (hex little-endian)
+</p>
+
+<hr>
+
+<h2>4️⃣ Đọc dữ liệu từ ZH03B</h2>
+
+<p>
+ZH03B gửi frame 24 byte. Ta kiểm tra:
+</p>
+
+<ul>
+<li>Start bytes: 0x42 0x4D</li>
+<li>Checksum</li>
+</ul>
+
+<pre>
+uint16_t pm1_0 = byteToValue(data[10], data[11]);
+uint16_t pm2_5 = byteToValue(data[12], data[13]);
+uint16_t pm10  = byteToValue(data[14], data[15]);
+</pre>
+
+<hr>
+
+<h2>5️⃣ Vòng lặp chính</h2>
+
+<pre>
+if (client.connected()) 
+{
+    writeToPLC(pm1_0, pm2_5, pm10);
+}
+</pre>
+
+<p>
+Dữ liệu chỉ được gửi khi giá trị thay đổi để giảm traffic mạng.
+</p>
+
+<hr>
+
+<h2>6️⃣ Ứng dụng thực tế</h2>
+
+<ul>
+<li>Giám sát chất lượng không khí nhà xưởng</li>
+<li>Gửi dữ liệu lên SCADA</li>
+<li>Tích hợp IoT công nghiệp</li>
+<li>Làm Gateway ESP32 ↔ PLC</li>
+</ul>
+
+<hr>
+
+<h2>7️⃣ Toàn bộ chương trình</h2>
+
+<pre>
+(#include <ETH.h>
+#include <WiFiClient.h>
+#include <HardwareSerial.h>
+
+#define UART_RX 5  // TX -> GPIO5
+#define UART_TX 17 // RX -> GPIO17
+
+IPAddress localIP(192, 168, 0, 51);
+IPAddress gateway(192, 168, 0, 1);
+IPAddress subnet(255, 255, 255, 0);
+IPAddress plcIP(192, 168, 0, 53);
+uint16_t plcPort = 5055;
+
+WiFiClient client;
+HardwareSerial zhSerial(1); // UART1 for sensor
+
+// Convert 2 bytes to 16-bit integer
+uint16_t byteToValue(uint8_t highByte, uint8_t lowByte) 
+{
+    return (highByte << 8) | lowByte;
+}
+
+// Calculate checksum for ZH03B
+uint16_t calculateChecksum(uint8_t data[]) 
+{
+    uint16_t checksum = 0;
+    for (int i = 0; i < 22; i++) 
+    {
+        checksum += data[i];
+    }
+    return checksum;
+}
+
+// Send MC Protocol Binary packet to write D110-D112
+void writeToPLC(uint16_t d110, uint16_t d111, uint16_t d112) 
+{
+    uint8_t packet[] = 
+    {
+        0x50, 0x00, 0x00, 0xFF,                        // Subheader
+        0xFF, 0x03, 0x00,                              // Network/PLC/IO Station
+        0x12, 0x00,                                    // Request data length
+        0x10, 0x00,                                    // Monitoring timer
+        0x01, 0x14,                                    // Command (Write)
+        0x00, 0x00,                                    // Subcommand
+        0x6E, 0x00, 0x00, 0xA8,                        // Head device = D110
+        0x03, 0x00,                                    // Number of points = 3 words
+        (uint8_t)(d110 & 0xFF), (uint8_t)(d110 >> 8),
+        (uint8_t)(d111 & 0xFF), (uint8_t)(d111 >> 8),
+        (uint8_t)(d112 & 0xFF), (uint8_t)(d112 >> 8)
+    };
+
+    client.write(packet, sizeof(packet));
+    Serial.println("📤 Sent PM values to PLC (D110-D112).");
+
+    delay(10); // Wait for response
+
+    if (client.available() >= 11) 
+    {
+        uint8_t response[11];
+        client.read(response, 11);
+
+        uint16_t endCode = (response[9] << 8) | response[8];
+        if (endCode == 0x0000) 
+        {
+            Serial.println("✅ PLC write success!");
+        }
+        else 
+        {
+            Serial.printf("❌ PLC write error! End code: 0x%04X\n", endCode);
+        }
+    }
+    else 
+    {
+        Serial.println("⚠️ No response from PLC.");
+    }
+}
+
+void setup() 
+{
+    Serial.begin(115200);
+    zhSerial.begin(9600, SERIAL_8N1, UART_RX, UART_TX);
+
+    delay(2000);
+    Serial.println("🔧 Init Ethernet...");
+    if (!ETH.begin()) 
+    {
+        Serial.println("❌ Ethernet init failed!");
+        return;
+    }
+    ETH.config(localIP, gateway, subnet);
+    while (ETH.localIP() == IPAddress(0, 0, 0, 0)) 
+    {
+        Serial.println("⚠️ Waiting for Ethernet...");
+        delay(500);
+    }
+    Serial.print("✅ IP: ");
+    Serial.println(ETH.localIP());
+
+    if (client.connect(plcIP, plcPort)) 
+    {
+        Serial.println("✅ Connected to PLC!");
+    }
+    else 
+    {
+        Serial.println("❌ Failed to connect to PLC.");
+    }
+
+    // Send command to enable active upload mode
+    uint8_t uploadCommand[] = { 0xFF, 0x01, 0x78, 0x40, 0x00, 0x00, 0x00, 0x00, 0x47 };
+    zhSerial.write(uploadCommand, sizeof(uploadCommand));
+    Serial.println("📡 Sent command to enable active upload mode on ZH03B.");
+}
+
+void loop() 
+{
+    static uint16_t lastPM1 = 0xFFFF, lastPM2_5 = 0xFFFF, lastPM10 = 0xFFFF;
+
+    if (zhSerial.available() >= 24) 
+    {
+        uint8_t data[24];
+        zhSerial.readBytes(data, 24);
+
+        // Check start bytes
+        if (data[0] != 0x42 || data[1] != 0x4D) 
+        {
+            Serial.println("⚠️ Invalid start bytes!");
+            return;
+        }
+
+        // Validate checksum
+        uint16_t recvChecksum = (data[22] << 8) | data[23];
+        uint16_t calcChecksum = calculateChecksum(data);
+        if (recvChecksum != calcChecksum) 
+        {
+            Serial.println("⚠️ Invalid checksum!");
+            return;
+        }
+
+        // Extract PM values (ZH03B format: high byte first)
+        uint16_t pm1_0 = byteToValue(data[10], data[11]);
+        uint16_t pm2_5 = byteToValue(data[12], data[13]);
+        uint16_t pm10 = byteToValue(data[14], data[15]);
+
+        Serial.printf("🌫 PM1.0 = %u, PM2.5 = %u, PM10 = %u µg/m³\n", pm1_0, pm2_5, pm10);
+
+        if ((pm1_0 != lastPM1 || pm2_5 != lastPM2_5 || pm10 != lastPM10)) {
+            lastPM1 = pm1_0;
+            lastPM2_5 = pm2_5;
+            lastPM10 = pm10;
+
+            if (client.connected()) 
+            {
+                writeToPLC(pm1_0, pm2_5, pm10);
+            }
+            else 
+            {
+                Serial.println("⚠️ PLC not connected.");
+            }
+        }
+    }
+}
+)
+</pre>
+
+<p>
+Hệ thống này hoạt động ổn định cho PLC Q/L series với Ethernet module.
+</p>
+
+<a href="index.html">← Quay lại trang chủ</a>
+
+</div>
+
+</body>
+</html>

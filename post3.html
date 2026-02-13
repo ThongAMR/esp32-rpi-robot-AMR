@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ESP32 đọc PLC Mitsubishi qua MC Protocol và gửi UART</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 40px;
+            background: #f4f6f9;
+            line-height: 1.6;
+        }
+
+        h1, h2 {
+            color: #2a5298;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        pre {
+            background: #1e1e1e;
+            color: #00ff88;
+            padding: 20px;
+            overflow-x: auto;
+            border-radius: 8px;
+        }
+
+        a {
+            color: #2a5298;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .back {
+            margin-top: 30px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>ESP32 đọc PLC Mitsubishi bằng MC Protocol và gửi dữ liệu qua UART</h1>
+
+<p>
+Trong bài viết này, tôi hướng dẫn cách sử dụng <b>ESP32 WT32-ETH01</b> để:
+</p>
+
+<ul>
+    <li>Đọc Bit X, Y, B và Word W từ PLC Mitsubishi</li>
+    <li>Sử dụng MC Protocol 3E Frame Binary</li>
+    <li>Gửi dữ liệu dạng HEX qua UART</li>
+</ul>
+
+<hr>
+
+<h2>1️⃣ Cấu hình hệ thống</h2>
+
+<p><b>PLC:</b> Mitsubishi Q/L Series</p>
+<p><b>Giao thức:</b> MC Protocol TCP (Port 5055)</p>
+<p><b>ESP32 IP:</b> 192.168.0.51</p>
+<p><b>PLC IP:</b> 192.168.0.53</p>
+
+<hr>
+
+<h2>2️⃣ Sơ đồ hoạt động</h2>
+
+<pre>
+PLC Mitsubishi
+      │
+      │  Ethernet (MC Protocol TCP)
+      ▼
+ESP32 WT32-ETH01
+      │
+      │  UART (GPIO5, GPIO17)
+      ▼
+Raspberry Pi / Thiết bị khác
+</pre>
+
+<hr>
+
+<h2>3️⃣ Các vùng đọc từ PLC</h2>
+
+<table border="1" cellpadding="10">
+<tr><th>Device</th><th>Địa chỉ</th><th>Số lượng</th></tr>
+<tr><td>X</td><td>X0020</td><td>64 bits</td></tr>
+<tr><td>Y</td><td>Y00A0</td><td>64 bits</td></tr>
+<tr><td>B</td><td>B1400</td><td>200 bits</td></tr>
+<tr><td>W</td><td>W1200</td><td>64 words</td></tr>
+</table>
+
+<hr>
+
+<h2>4️⃣ Cấu trúc gói MC Protocol</h2>
+
+<pre>
+Subheader:        0x50 0x00 (3E Frame)
+Network No:       0x00
+PC No:            0xFF
+IO No:            0xFF 0x03
+Request Length:   0x0C 0x00
+Command:          0x01 0x04 (Batch Read)
+Device Code:      0x9C (X), 0x9D (Y), 0xA0 (B), 0xB4 (W)
+</pre>
+
+<hr>
+
+<h2>5️⃣ Format dữ liệu gửi qua UART</h2>
+
+<p>Dữ liệu được gửi theo dạng HEX:</p>
+
+<pre>
+X=0120AB34...
+Y=00FF10AA...
+W=123400560078...
+B=AAFF0011...
+</pre>
+
+Điều này giúp Raspberry Pi hoặc hệ thống SCADA dễ dàng phân tích.
+
+<hr>
+
+<h2>6️⃣ Ý tưởng xử lý trong chương trình</h2>
+
+<ul>
+    <li>Kết nối Ethernet</li>
+    <li>Kết nối TCP tới PLC</li>
+    <li>Gửi lệnh MC đọc từng vùng</li>
+    <li>Nhận response</li>
+    <li>Chuyển sang HEX</li>
+    <li>Gửi qua Serial2</li>
+</ul>
+
+<hr>
+
+<h2>7️⃣ Ứng dụng thực tế</h2>
+
+✅ Kết nối PLC → ESP32 → Raspberry Pi  
+✅ Làm Gateway chuyển đổi giao thức  
+✅ Tạo Modbus TCP Server trung gian  
+✅ Hệ thống Smart Factory  
+
+<hr>
+
+<a href="index.html" class="back">⬅ Quay về Trang Chủ</a>
+
+</div>
+
+</body>
+</html>

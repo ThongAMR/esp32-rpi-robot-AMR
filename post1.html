@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Đọc dữ liệu PLC Mitsubishi qua MC Protocol</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 40px;
+            background-color: #f4f4f4;
+        }
+
+        .content {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+        }
+
+        h1 {
+            color: #1e3c72;
+        }
+
+        h2 {
+            margin-top: 30px;
+            color: #2a5298;
+        }
+
+        pre {
+            background: #111;
+            color: #00ff88;
+            padding: 20px;
+            overflow-x: auto;
+            border-radius: 8px;
+        }
+
+        a {
+            display: inline-block;
+            margin-top: 30px;
+            text-decoration: none;
+            color: #2a5298;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="content">
+
+<h1>Đọc dữ liệu PLC Mitsubishi qua MC Protocol bằng C++</h1>
+
+<p>
+Trong bài viết này tôi sẽ hướng dẫn cách kết nối và đọc dữ liệu từ PLC Mitsubishi
+(Q/L series) sử dụng giao thức <b>MC Protocol dạng Binary</b> qua Ethernet.
+</p>
+
+<h2>1️⃣ Giới thiệu MC Protocol</h2>
+
+<p>
+MC Protocol là giao thức truyền thông của Mitsubishi cho phép đọc/ghi:
+</p>
+
+<ul>
+<li>Thanh ghi D, W (Word)</li>
+<li>Bit X, Y, B, M</li>
+<li>Thông qua TCP/IP</li>
+</ul>
+
+<p>
+Trong ví dụ này ta sẽ đọc:
+</p>
+
+<ul>
+<li>W1200 – W1263 (64 words)</li>
+<li>X0020 – X0060</li>
+<li>Y00A0 – Y00DF</li>
+<li>B1400 – B1463</li>
+</ul>
+
+<hr>
+
+<h2>2️⃣ Kết nối PLC qua Socket TCP</h2>
+
+<pre>
+int plcSocket = -1;
+bool plcConnected = false;
+std::string plcIP = "192.168.0.1";
+int plcPort = 4001;
+
+bool connectToPLC()
+{
+    plcSocket = socket(AF_INET, SOCK_STREAM, 0);
+
+    sockaddr_in plcAddr{};
+    plcAddr.sin_family = AF_INET;
+    plcAddr.sin_port = htons(plcPort);
+    inet_pton(AF_INET, plcIP.c_str(), &plcAddr.sin_addr);
+
+    if (connect(plcSocket, (struct sockaddr*)&plcAddr, sizeof(plcAddr)) < 0)
+        return false;
+
+    plcConnected = true;
+    return true;
+}
+</pre>
+
+<p>
+PLC phải bật Ethernet module (ví dụ QJ71E71-100) và cấu hình port đúng.
+</p>
+
+<hr>
+
+<h2>3️⃣ Gửi Frame đọc W1200 – W1263</h2>
+
+<p>
+Frame MC Binary gồm:
+</p>
+
+<ul>
+<li>Subheader</li>
+<li>Network No</li>
+<li>PLC No</li>
+<li>Request length</li>
+<li>Command (0401 = Read)</li>
+<li>Device code</li>
+<li>Số lượng điểm</li>
+</ul>
+
+<pre>
+uint8_t request[] = 
+{
+    0x50,0x00,0x00,0xFF,       // Subheader
+    0xFF,0x03,0x00,            // Network/PLC/IO Station
+    0x0C,0x00,                 // Request data length
+    0x10,0x00,                 // Monitoring timer
+    0x01,0x04,                 // Command (Read)
+    0x00,0x00,                 // Subcommand
+    0x00,0x12,0x00,0xB4,       // Head device = W1200
+    0x40,0x00                  // Number of points
+};
+</pre>
+
+<p>
+Sau khi gửi, ta phân tích dữ liệu trả về:
+</p>
+
+<pre>
+for (int i = 0; i < 64; i++)
+{
+    uint16_t value = response[11 + i * 2] |
+                    (response[12 + i * 2] << 8);
+
+    std::cout << "W" << (1200 + i)
+              << " = " << value << std::endl;
+}
+</pre>
+
+<hr>
+
+<h2>4️⃣ Đọc Bit X, Y, B</h2>
+
+<p>
+Vì X/Y/B là dạng bit nên dữ liệu trả về phải tách từng bit:
+</p>
+
+<pre>
+bool value = (response[11 + (i / 8)] >> (i % 8)) & 0x01;
+</pre>
+
+<p>
+Cách này giúp ta đọc 64 bit liên tiếp một cách chính xác.
+</p>
+
+<hr>
+
+<h2>5️⃣ Vòng lặp đọc liên tục mỗi 5 giây</h2>
+
+<pre>
+while (true)
+{
+    sendMCCommand_W();
+    sendMCCommand_X();
+    sendMCCommand_Y();
+    sendMCCommand_B();
+
+    std::this_thread::sleep_for(std::chrono::seconds(5));
+}
+</pre>
+
+<p>
+Hệ thống sẽ đọc toàn bộ dữ liệu mỗi 5 giây.
+</p>
+
+<hr>
+
+<h2>6️⃣ Ứng dụng thực tế</h2>
+
+<p>
+Mô hình này có thể dùng để:
+</p>
+
+<ul>
+<li>Làm Gateway Modbus TCP</li>
+<li>Gửi dữ liệu lên SCADA</li>
+<li>Kết nối PLC với Raspberry Pi / ROS</li>
+<li>Thu thập dữ liệu IoT công nghiệp</li>
+</ul>
+
+<hr>
+
+<p>
+Bài viết tiếp theo tôi sẽ hướng dẫn ghi dữ liệu xuống PLC bằng MC Protocol.
+</p>
+
+<a href="index.html">← Quay lại trang chủ</a>
+
+</div>
+
+</body>
+</html>
